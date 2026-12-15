@@ -14,6 +14,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var projectionManager: MediaProjectionManager
+    private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,7 +25,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 80, 40, 40)
         }
-        val status = TextView(this).apply { text = "BF Aim — training build" }
+        status = TextView(this).apply { text = "BF Aim — быстрый запуск" }
 
         val btnAccess = Button(this).apply {
             text = "1. Включить Accessibility"
@@ -34,11 +35,7 @@ class MainActivity : Activity() {
         }
         val btnCapture = Button(this).apply {
             text = "2. Запустить захват"
-            setOnClickListener {
-                startActivityForResult(
-                    projectionManager.createScreenCaptureIntent(), 100
-                )
-            }
+            setOnClickListener { requestNotificationsThenCapture() }
         }
 
         layout.addView(status)
@@ -47,8 +44,33 @@ class MainActivity : Activity() {
         setContentView(layout)
     }
 
+    private fun requestNotificationsThenCapture() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissions(
+                arrayOf("android.permission.POST_NOTIFICATIONS"), 200
+            )
+        }
+        requestCapture()
+    }
+
+    private fun requestCapture() {
+        startActivityForResult(
+            projectionManager.createScreenCaptureIntent(), 100
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 200) {
+            status.text = "Уведомления: ${grantResults.firstOrNull() == 0}"
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 100 && resultCode == RESULT_OK && data != null) {
             val svc = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
@@ -59,6 +81,10 @@ class MainActivity : Activity() {
             } else {
                 startService(svc)
             }
+            status.text = "Захват запущен"
+            finishAndRemoveTask()
+        } else {
+            status.text = "Захват отменён"
         }
     }
 }
